@@ -66,7 +66,9 @@ class GridWorld:
                 self.shortest_path_length = path_length
                 return
         self.obstacles = set()
-        self.shortest_path_length = self._shortest_path(self.agent, self.goal, self.obstacles)
+        self.shortest_path_length = self._shortest_path(
+            self.agent, self.goal, self.obstacles
+        )
 
     def _observation(self):
         x, y = self.agent
@@ -74,7 +76,7 @@ class GridWorld:
         grid = np.zeros((self.size, self.size), dtype=np.float32)
         for ox, oy in self.obstacles:
             grid[ox, oy] = -1.0
-        grid[gy, gx] = 0.5
+        grid[gx, gy] = 0.5
         grid[x, y] = 1.0
         coordinates = np.array([
             x / (self.size - 1), y / (self.size - 1),
@@ -92,19 +94,24 @@ class GridWorld:
             )
         return np.asarray(mask, dtype=np.bool_)
 
+    def _info(self, collision=False):
+        return {
+            "position": self.agent,
+            "goal": self.goal,
+            "collision": collision,
+            "steps": self.steps,
+            "obstacle_count": len(self.obstacles),
+            "shortest_path_length": self.shortest_path_length,
+            "action_mask": self.action_mask(),
+        }
+
     def reset(self, seed=None):
         if seed is not None:
             self.rng.seed(seed)
         self._generate_map()
         self.steps = 0
         self._episode_done = False
-        return self._observation(), {
-            "position": self.agent,
-            "goal": self.goal,
-            "obstacle_count": len(self.obstacles),
-            "shortest_path_length": self.shortest_path_length,
-            "action_mask": self.action_mask(),
-        }
+        return self._observation(), self._info()
 
     def step(self, action):
         if self._episode_done:
@@ -125,7 +132,9 @@ class GridWorld:
         else:
             self.agent = next_position
             new_distance = abs(self.agent[0] - self.goal[0]) + abs(self.agent[1] - self.goal[1])
-            reward += self.config.progress_reward_scale * (old_distance - new_distance) / (2 * (self.size - 1))
+            reward += self.config.progress_reward_scale * (
+                old_distance - new_distance
+            ) / (2 * (self.size - 1))
 
         self.steps += 1
         terminated = self.agent == self.goal
@@ -136,14 +145,7 @@ class GridWorld:
             reward += self.config.step_reward * 5
         self._episode_done = terminated or truncated
 
-        return self._observation(), float(reward), terminated, truncated, {
-            "position": self.agent,
-            "goal": self.goal,
-            "collision": collision,
-            "steps": self.steps,
-            "shortest_path_length": self.shortest_path_length,
-            "action_mask": self.action_mask(),
-        }
+        return self._observation(), float(reward), terminated, truncated, self._info(collision)
 
     def render(self, show_path=False):
         path_cells = set()
