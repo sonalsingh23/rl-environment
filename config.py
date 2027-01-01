@@ -19,6 +19,7 @@ class EnvConfig:
 class TrainConfig:
     episodes: int = 1200
     max_steps: int = 100
+    grid_size: int = 7
     learning_rate: float = 1e-3
     gamma: float = 0.99
     batch_size: int = 64
